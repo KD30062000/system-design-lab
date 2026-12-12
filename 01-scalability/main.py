@@ -4,6 +4,7 @@ import asyncio
 from fastapi import HTTPException, Response, Request
 import uuid
 
+database_connected=True
 app = FastAPI()
 
 SERVER_ID=os.getenv("SERVER_ID","1")
@@ -11,6 +12,11 @@ sessions={}
 
 @app.get("/api/hello")
 def get_hello():
+    if not database_connected:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database unavailable at {SERVER_ID}"
+        )
     return {"message": f"Hello from Server {SERVER_ID}"}
 
 @app.get("/api/slow")
@@ -53,5 +59,40 @@ def get_profile(request:Request):
     return {
         "message":"Authenticated Successfully",
         "user":sessions[session_id],
+        "server":SERVER_ID
+    }
+
+@app.post("/simulate_failure")
+def simulate_failure():
+    global database_connected
+    database_connected=False
+    return{
+        "message":"Database connection lost"
+    }
+
+@app.post("/simulate_recovery")
+def simulate_recovery():
+    global database_connected
+    database_connected=True
+    return{
+        "message":"Database connection restored"
+    }
+
+@app.get("/live")
+def liveness():
+    return{
+        "status":"alive",
+        "server":SERVER_ID
+    }
+
+@app.get("/ready")
+def readiness():
+    if not database_connected:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable"
+        )
+    return{
+        "status":"ready",
         "server":SERVER_ID
     }
